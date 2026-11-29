@@ -596,20 +596,6 @@ html.sheet-open{overflow:hidden}
 #daily .day-complete p{margin-top:6px;font-size:16px;line-height:1.5;color:var(--quiet)}
 
 
-/* Day focus and inboxes share a compact horizontal rhythm. */
-#daily .day-overview{display:flex;align-items:center;gap:8px;min-height:44px;margin-top:0}
-#daily .day-count{font-size:12px;color:var(--quiet);white-space:nowrap}
-#daily .day-inboxes{display:flex;gap:6px;margin-left:auto}
-#daily .day-inbox{display:grid;grid-template-rows:18px 12px;place-content:center;justify-items:center;gap:1px;flex:none;width:44px;min-width:44px;height:44px;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--panel);color:var(--petrol);font-size:11px;font-variant-numeric:tabular-nums}
-#daily .day-overview .return-today{padding:4px;font-size:12px;min-height:44px;color:var(--petrol)}
-#daily .day-focus{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;padding:6px 0;color:var(--quiet)}
-#daily .focus-heading{position:relative;display:block;max-width:calc(100% - 156px)}
-#daily .focus-label{position:absolute;right:calc(100% + 10px);top:50%;transform:translateY(-50%);font-size:11px;line-height:16px;font-weight:400;white-space:nowrap}
-#daily .day-focus strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:22px;line-height:1.25;font-weight:600;text-align:center;overflow-wrap:anywhere;color:var(--ink)}
-#daily .day-focus.has-focus strong{color:var(--petrol)}
-#daily .day-focus svg{position:absolute;left:calc(100% + 8px);top:50%;transform:translateY(-50%)}
-#daily .day-inbox svg{display:block;width:18px;height:18px}
-#daily .day-inbox>span{display:block;line-height:12px;font-variant-numeric:tabular-nums}
 #daily .focus-help{padding-top:16px}
 #daily .focus-projects{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 #daily .focus-projects button{display:flex;align-items:center;gap:6px;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:var(--radius-control);font-size:14px}
@@ -646,24 +632,130 @@ html.sheet-open{overflow:hidden}
 #daily .wish-quick textarea{display:block;width:100%;padding:12px;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--panel);font-size:16px;resize:vertical;min-height:80px}
 #daily .wish-quick>.primary{margin-top:8px}
 @media(min-width:768px){#daily .wishlist-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:360px){#daily .day-overview{gap:4px}#daily .day-inboxes{gap:4px}#daily .day-inbox{min-width:44px;width:44px;height:44px}#daily .day-count{font-size:11px}#daily .day-overview .return-today{font-size:11px}#daily .wishlist-grid{gap:8px}#daily .wishlist-card{padding:8px}}
+@media(max-width:360px){#daily .wishlist-grid{gap:8px}#daily .wishlist-card{padding:8px}}
 
 #daily .reader-context-actions{display:flex;align-items:center;gap:12px;min-width:0}
 #daily .task-secondary-actions .reader-move{font-size:13px}
 @media(max-width:360px){#daily .reader-context-actions{gap:8px}#daily .task-icon-actions{gap:4px}}
 
 
-/* Daily overview: clear reading order, with task space taking priority. */
-#daily [data-screen=day] header{padding-top:calc(env(safe-area-inset-top) + 16px);padding-bottom:4px}
-#daily [data-screen=day] .calendar-link{min-height:44px}
-#daily .day-reminder{margin:10px 0 0;font-size:13px;line-height:18px;font-weight:500;color:var(--ink);text-align:center;text-wrap:balance}
-#daily [data-screen=day] .week-clip{margin-top:8px}
-#daily .week{min-height:60px}
-#daily .week button[data-day]{display:grid;grid-template-rows:14px 24px 12px;justify-items:center;align-content:center;justify-self:center;width:100%;max-width:64px;min-height:60px;padding:5px 0}
-#daily .week button[data-day] b{margin-top:0;font-size:18px;line-height:24px}
+/* Today: time, project work, then completed tasks. */
+#daily [data-screen=day]{
+ --week-selection:color-mix(in srgb,var(--petrol) 13%,var(--paper));
+ --schedule-surface:var(--paper);
+}
+#daily [data-screen=day] header{padding-top:calc(env(safe-area-inset-top) + 8px);padding-bottom:2px}
+#daily [data-screen=day] .header-actions{justify-self:end;gap:0;margin-inline-end:-8px}
+#daily [data-screen=day] .calendar-link,#daily [data-screen=day] .search-open{min-width:44px;min-height:44px}
+#daily [data-screen=day] .calendar-link{justify-content:center;padding:0;border:0;background:transparent}
+#daily [data-screen=day] .calendar-link span{display:none}
+#daily [data-screen=day] .week-clip{margin-top:7px}
+#daily .week{min-height:52px}
+#daily .week button[data-day]{
+ display:grid;grid-template-rows:12px 22px 12px;justify-items:center;align-content:center;
+ justify-self:center;width:100%;max-width:64px;min-height:52px;padding:2px 0;border-radius:10px;
+}
+#daily .week button[data-day] b{margin-top:0;font-size:18px;line-height:22px}
 #daily .week .week-load{height:12px;min-height:12px;line-height:12px;margin-top:0}
-#daily [data-screen=day] .day-done>.section{margin-top:20px}
-#daily .day-focus:not(.has-focus) strong{font-size:18px;font-weight:500;color:var(--quiet)}
+#daily .week button.selected,#daily .week-marker{
+ background:var(--week-selection);border-radius:10px;box-shadow:inset 0 -2px 0 var(--petrol);
+}
+#daily .week button.selected,#daily .week button.selected :is(b,.week-load){color:var(--petrol)}
+#daily .week button.selected b{font-weight:750}
+#daily .week.selection-moving button.selected{background:transparent;box-shadow:none}
+#daily .day-plan-head{
+ display:flex;align-items:center;justify-content:space-between;gap:8px;
+ margin-top:5px;padding-top:2px;border-top:1px solid var(--line);
+}
+#daily .day-plan-head h2{
+ display:flex;align-items:baseline;gap:8px;white-space:nowrap;
+ font-size:21px;font-weight:680;line-height:1.15;letter-spacing:-.025em;
+}
+#daily .day-plan-head h2 span{
+ color:var(--quiet);font-size:13px;font-weight:500;font-variant-numeric:tabular-nums;
+}
+#daily .day-plan-head .return-today{
+ min-height:44px;padding:0 4px;color:var(--petrol);font-size:12px;white-space:nowrap;
+}
+#daily .day-tools{position:relative;z-index:4}
+#daily .day-tools summary{
+ display:flex;align-items:center;gap:5px;min-height:44px;
+ list-style:none;cursor:pointer;color:var(--quiet);font-size:13px;white-space:nowrap;
+}
+#daily .day-tools summary::-webkit-details-marker{display:none}
+#daily .day-tools summary svg,#daily .day-focus>svg{color:var(--petrol)}
+#daily .day-tools[open] summary svg{transform:rotate(180deg)}
+#daily .day-tools-panel{
+ position:absolute;right:0;top:100%;width:max-content;max-width:calc(100vw - 40px);
+ padding:5px 12px;background:var(--panel);border:1px solid var(--line);
+ border-radius:var(--radius-control);box-shadow:0 5px 18px var(--color-shadow-layer);
+}
+#daily .day-tools-panel button{
+ display:flex;align-items:center;gap:6px;width:100%;min-height:44px;
+ padding:6px 0;color:var(--quiet);font-size:14px;text-align:left;
+}
+#daily .day-tools-panel button+button{border-top:1px solid var(--line)}
+#daily .day-tools-panel b{
+ flex:none;margin-left:auto;padding-left:12px;color:var(--petrol);
+ font-size:13px;font-variant-numeric:tabular-nums;
+}
+#daily .day-focus{
+ display:flex;align-items:center;justify-content:space-between;gap:9px;
+ width:100%;min-width:0;min-height:44px;padding:0 3px 0 0;text-align:left;
+}
+#daily .day-focus>span{min-width:0}
+#daily .day-focus small{display:block;color:var(--quiet);font-size:12px;line-height:17px}
+#daily .day-focus strong{
+ display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+ overflow:hidden;overflow-wrap:anywhere;color:var(--petrol);
+ font-size:17px;line-height:1.25;font-weight:660;
+}
+#daily .day-focus-standalone{margin-top:12px;padding:4px 11px;background:var(--soft);border-radius:10px}
+#daily .day-group{margin-top:20px}
+#daily .day-group:first-child{margin-top:2px}
+#daily .day-group:first-child+.day-group{margin-top:13px}
+#daily .day-group>.heading{min-height:20px;margin-bottom:5px}
+#daily .day-group>.heading h3:has(.day-focus){max-width:100%}
+#daily [data-day-group=timed]>.heading h3{color:var(--quiet);font-size:14px}
+#daily [data-day-group=timed] .day-sheet{gap:0}
+#daily [data-day-group=timed] .row.task-row{
+ --task-line:1.375rem;
+ display:grid;grid-template-columns:55px 25px minmax(0,1fr);column-gap:7px;
+ height:calc(var(--task-height) + 8px);min-height:calc(var(--task-height) + 8px);
+ padding:3px 0;border:0;border-top:1px solid var(--line);border-radius:0;
+ background:var(--schedule-surface);
+}
+#daily [data-day-group=timed] .task-row.is-selected{--schedule-surface:var(--soft)}
+#daily [data-day-group=timed] .task-row.has-project{--task-project-space:81px}
+#daily [data-day-group=timed] .task-row::before{
+ content:"";grid-area:1/1;justify-self:end;align-self:stretch;
+ width:1px;background:var(--line);pointer-events:none;
+}
+#daily [data-day-group=timed] .task-schedule{
+ display:flex;align-items:flex-start;grid-column:1;margin-top:0;width:50px;height:44px;
+ line-height:24px;color:var(--petrol);font-size:15px;font-weight:650;
+}
+#daily [data-day-group=timed] .check-hit,#daily [data-day-group=timed] .important{grid-column:2}
+#daily [data-day-group=timed] .important{margin-top:24px}
+#daily [data-day-group=timed] .task-meta{width:76px}
+#daily [data-day-group=timed] .task-row .project-tag{max-width:76px}
+#daily [data-day-group=timed] .task-row .project-tag>span:not(.project-dot){max-width:68px}
+#daily [data-day-group=timed] .task-preview.is-truncated::after{background:var(--schedule-surface)}
+#daily .day-complete{padding:16px;gap:12px;margin-top:14px}
+#daily .day-complete-mark{border:0;border-radius:0;width:19px;height:22px}
+#daily .day-complete h3{font-size:16px;letter-spacing:0}
+#daily .day-complete p{margin-top:4px;font-size:14px}
+#daily [data-screen=day] .day-done>.section{margin-top:27px}
+@media(max-width:390px){
+ #daily .day-plan-head:has(.return-today){flex-wrap:wrap}
+ #daily .day-plan-head:has(.return-today) :is(.return-today,.day-tools){margin-left:auto}
+}
+@media(max-width:360px){
+ #daily [data-screen=day] header{padding-top:calc(env(safe-area-inset-top) + 2px)}
+ #daily .day-plan-head h2{font-size:19px;gap:5px}
+ #daily [data-day-group=timed] .row.task-row{grid-template-columns:46px 24px minmax(0,1fr);column-gap:4px}
+ #daily [data-day-group=timed] .task-schedule{width:44px;font-size:13px}
+}
 @media(min-width:1100px){
  #daily .device[data-screen=day] header,#daily .device[data-screen=day] main{max-width:880px;margin-inline:auto}
  #daily .device[data-screen=day] header{padding-top:28px}

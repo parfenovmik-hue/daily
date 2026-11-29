@@ -190,20 +190,59 @@ async function start(){
  }
  function section(title,items,options={}){if(!items.length)return'';return `<section class="section ${options.className||''}"><div class="heading"><h2>${title}</h2><span class="quiet">${items.length}</span></div>${options.context?contextRows(items,options):items.map(t=>taskRow(t,options)).join('')}</section>`;}
  function weekHTML(){const counts=dateCounts();return `<div class="week-clip"><div class="week">${button('week-prev',icon('left',16),'class="arrow" aria-label="Предыдущая неделя"')}${Array.from({length:7},(_,i)=>{const d=addDays(ui.week,i),count=counts[d]||0;return button('day',`${['Пн','Вт','Ср','Чт','Пт','Сб','Вс'][i]}<b>${Number(d.slice(-2))}</b><span class="week-load" aria-hidden="true">${count||''}</span>`,`aria-label="${attrs(dateLong(d))} · ${count} ${plural(count,['задача','задачи','задач'])}" aria-pressed="${d===ui.day}" ${d===dayKey()?'aria-current="date"':''} data-day="${d}" class="${d===ui.day?'selected':''}"`);}).join('')}${button('week-next',icon('right',16),'class="arrow" aria-label="Следующая неделя"')}</div></div>`;}
+ function dayToolsHTML(important,carried,queued){
+  const link=(action,label,symbol,count)=>button(action,`${icon(symbol,15)}<span>${label}</span><b>${count}</b>`,`aria-label="${label}: ${count}"`);
+  return `<details class="day-tools"><summary>Прошлое и очередь ${icon('chevron',14)}</summary><div class="day-tools-panel">
+   ${link('review-important','Важное с прошлых дней','flagmark',important)}
+   ${link('review-carried','С прошлых дней','history',carried)}
+   ${link('queue','Без даты','inbox',queued)}
+  </div></details>`;
+ }
+ function dayFocusButton(focus){
+  const title=dayFocusTitle();
+  return button('day-focus',`<span><small>Проект дня</small><strong>${esc(title||'Выбрать')}</strong></span>${icon('chevron',16)}`,
+   `class="day-focus ${focus?'has-focus':''}" aria-label="Проект дня: ${attrs(title||'выбрать')}"`);
+ }
  function dayHTML(){
-  const tasks=list('task'),view=dayView(tasks,ui.day),focus=dayFocus(),plan=groupDayPlan(all(),ui.day,focus?.projectId);
+  const view=dayView(list('task'),ui.day),focus=dayFocus();
+  const plan=groupDayPlan(all(),ui.day,focus?.projectId);
+  const focusInGroup=!!focus?.projectId&&plan.some(group=>group.projectId===focus.projectId);
+  const focusButton=dayFocusButton(focus);
   const queued=queueTasks().length+list('goal').filter(g=>!g.closed&&!g.date).length;
-  const carried=carriedTasks(),important=carried.filter(t=>t.important);
-  const inbox=(action,name,symbol,count)=>button(action,`${icon(symbol,19)}<span>${count}</span>`,`class="day-inbox" aria-label="${name} · ${count}" title="${name}"`);
+  const carried=carriedTasks(),important=carried.filter(t=>t.important).length;
   const away=ui.day!==dayKey(),count=dateCounts()[ui.day]||0;
   const now=new Date(),monthEnd=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
-  const summary=ui.day===dayKey()&&[1,monthEnd].includes(now.getDate())?button('monthly','Итоги месяца '+icon('right',16),'class="summary-link"'):'';
-  return `${summary}<div class="day-workspace"><div class="day-plan"><div class="day-overview"><span class="day-count">${away?'На этот день':'На сегодня'} · ${count}</span>${away?button('return-today','Сегодня','class="return-today"'):''}<div class="day-inboxes">${inbox('review-important','Важное с прошлых дней','flagmark',important.length)}${inbox('review-carried','С прошлых дней','history',carried.length)}${inbox('queue','Без даты','inbox',queued)}</div></div>${button('day-focus',`<span class="focus-heading"><span class="focus-label">Проект дня</span><strong>${esc(dayFocusTitle()||'Выбрать')}</strong>${icon('chevron',16)}</span>`,`class="day-focus ${focus?'has-focus':''}" aria-label="Проект дня: ${attrs(dayFocusTitle()||'выбрать')}"`)}<div class="day-groups">${plan.map(dayGroupHTML).join('')||(view.done.length?'<p class="section-empty">Все намеченные дела сделаны.</p>':emptyState('День пока свободен','Добавь дело, которое хочешь запомнить.','add','Добавить задачу'))}</div></div><div class="day-done">${section('Сделано',view.done)}</div></div>`;
+  const summary=!away&&[1,monthEnd].includes(now.getDate())?button('monthly','Итоги месяца '+icon('right',16),'class="summary-link"'):'';
+  const timed=plan[0]?.key==='timed'?dayGroupHTML(plan[0]):'';
+  const projects=plan.slice(timed?1:0).map(group=>{
+   const groupFocus=focusInGroup&&group.projectId===focus.projectId?focusButton:'';
+   return dayGroupHTML(group,groupFocus);
+  }).join('');
+  const standaloneFocus=focusInGroup?'':`<div class="day-focus-standalone">${focusButton}</div>`;
+  const completed=view.done.length&&!count
+   ?`<div class="day-complete" role="status" tabindex="-1"><span class="day-complete-mark">${icon('check',19)}</span><div><h3>${away?'План выполнен':'На сегодня всё'}</h3>${away?'':'<p>Намеченные дела сделаны. Можно выдохнуть.</p>'}</div></div>`
+   :'';
+  const empty=plan.length||completed?'':emptyState('День пока свободен','Добавь дело, которое хочешь запомнить.','add','Добавить задачу');
+  return `${summary}<div class="day-workspace"><div class="day-plan">
+   <div class="day-plan-head"><h2 tabindex="-1">План дня <span>${count}</span></h2>
+    ${away?button('return-today','К сегодня','class="return-today"'):''}
+    ${dayToolsHTML(important,carried.length,queued)}
+   </div>
+   <div class="day-groups">${timed}${standaloneFocus}${projects}${completed||empty}</div>
+  </div><div class="day-done">${section('Сделано',view.done)}</div></div>`;
  }
  function queuePageHTML(){const blocks=list('goal').filter(g=>!g.closed&&!g.date),tasks=queueTasks();return blocks.length||tasks.length?`${blocks.length?`<section class="section queue-blocks"><div class="heading"><h2>Блоки</h2><span>${blocks.length}</span></div>${blocks.map(queueBlock).join('')}</section>`:''}${section('Задачи',tasks)}`:emptyState('Здесь дела без выбранного дня','Добавь задачу сейчас, а дату можно выбрать позже.','add','Добавить задачу');}
  function queueTasks(){return list('task').filter(t=>!t.done&&!t.date&&(!get(t.goalId)||get(t.goalId).closed));}
  function queueBlock(g){const p=goalProgress(g,list('task'));return button('goal',`<span>${esc(g.title)}<small>${!p.total?'Пока без шагов':p.ready?'Готово к закрытию':p.done+' из '+p.total+' сделано'}</small></span>${icon('right',18)}`,`class="block-queue-row" data-id="${g.id}"`);}
- function dayGroupHTML(group){const hideProject=group.key!=='timed';return `<section class="day-group" data-day-group="${attrs(group.key)}">${group.key==='timed'?'':`<div class="heading"><h3>${esc(group.title)}</h3><span class="quiet" aria-label="${group.count} задач">${group.count||'Блоки'}</span></div>`}<div class="day-sheet">${group.items.map(item=>item.entity.kind==='goal'?plannedBlock(item,hideProject):taskRow(item.entity,{hideProject})).join('')}</div></section>`;}
+ function dayGroupHTML(group,focusButton=''){
+  const timed=group.key==='timed';
+  const title=timed?'По времени':focusButton||esc(group.title);
+  const count=timed?'':`<span class="quiet" aria-label="${group.count} ${plural(group.count,['задача','задачи','задач'])}">${group.count||'Блоки'}</span>`;
+  const rows=group.items.map(item=>item.entity.kind==='goal'?plannedBlock(item,!timed):taskRow(item.entity,{hideProject:!timed})).join('');
+  return `<section class="day-group" data-day-group="${attrs(group.key)}">
+   <div class="heading"><h3>${title}</h3>${count}</div><div class="day-sheet">${rows}</div>
+  </section>`;
+ }
  function plannedBlock({entity:g,children,timedCount},hideProject){return `<section class="planned-block" data-row="${g.id}">${projectGoalCard(g)}${timedCount?`<p class="block-timed-hint">По времени выше: ${timedCount}</p>`:''}${children.map(t=>taskRow(t,{hideProject})).join('')}</section>`;}
  function projectTitle(id){return get(id)?.title||'Без проекта';}
  function projectGoalCard(g){const p=goalProgress(g,list('task'));return button('goal',`<div class="heading"><h3>${esc(g.title)}</h3><span>${p.total?p.done+' / '+p.total:''}</span></div><div class="quiet ${p.ready?'ready-text':''}">${!g.closed&&g.date?esc(dateFull(g.date))+' · ':''}${g.closed?'Закрыт · '+esc(dateShort(g.closedDate)):p.ready?'Готово к закрытию':p.total?'В работе':'Пока без шагов'}</div>${p.total?`<div class="progress" aria-hidden="true"><i style="width:${p.done/p.total*100}%"></i></div>`:''}`,`class="goal ${p.ready?'ready':''}" data-id="${g.id}"`);}
@@ -234,17 +273,17 @@ async function start(){
   const active=['calendar','search','queue','carried'].includes(ui.screen)?'day':['project','goal','info'].includes(ui.screen)?'projects':['shopping','wishes','settings'].includes(ui.screen)?'more':ui.screen;
   const sub=ui.screen==='day'?dateLong(ui.day):ui.screen==='projects'?'Направления, задачи и блоки':ui.screen==='queue'?'Без назначенного дня':ui.screen==='wishes'?'Для себя и близких':ui.screen==='reports'?'Результаты, которые стоит заметить':'';
   const content={carried:carriedHTML,day:dayHTML,search:searchHTML,queue:queuePageHTML,projects:projectsHTML,project:projectHTML,goal:goalHTML,calendar:calendarHTML,shopping:shoppingHTML,wishes:wishHTML,reports:reportsHTML,more:moreHTML,settings:settingsHTML,info:infoHTML};
-  return `<div class="device folio" data-screen="${ui.screen}"><header><div class="page-heading ${ui.screen!=='day'?'simple':''} ${['day','calendar'].includes(ui.screen)?'with-actions':''}"><h1 class="screen-title">${esc(titles[ui.screen]||'Daily')}</h1>${ui.screen!=='reports'?`<div class="header-actions">${ui.screen==='day'?button('calendar',icon('calendar',18)+'<span>Календарь</span>','class="calendar-link" aria-label="Открыть календарь"'):''}${button('search',icon('search',20),'class="search-open" aria-label="Поиск по задачам" title="Поиск по задачам"')}</div>`:''}<div class="sub">${esc(sub)}</div>${button('sync-now',syncLabel(),`id="sync" class="sync-chip ${ui.sync==='error'?'error':''}" aria-label="${attrs(syncLabel().replace(/<[^>]*>/g,'').trim())}"`)}</div>${ui.screen==='day'?'<p class="day-reminder">не позволяй о себя вытирать ноги</p>'+weekHTML():''}</header><main id="page">${['shopping','wishes','settings','calendar','queue','search','carried'].includes(ui.screen)?button('back',icon('left',20)+(ui.screen==='wishes'&&ui.showWishDone?'К списку':'Назад'),'class="back"'):''}<div id="connection-status">${connectionStatus()}</div>${selectionHTML()}${(content[ui.screen]||dayHTML)()}</main><nav aria-label="Разделы Daily">${[['day','sun','Сегодня'],['projects','flag','Проекты'],['add','plus','Добавить'],['more','grid','Ещё'],['reports','chart','Итоги']].map(([page,i,label])=>button(page,icon(i,page==='add'?25:20)+(page==='add'?'':label),`class="${page==='add'?'nav-add':active===page?'active':''}" aria-label="${page==='add'?attrs(addLabel()):label}" title="${page==='add'?attrs(addLabel()):label}" ${active===page?'aria-current="page"':''}`)).join('')}</nav></div><div id="storage-error-root">${storageErrorHTML()}</div><div id="dialog-root"></div><div id="toast-root" aria-live="polite"></div>`;
+  return `<div class="device folio" data-screen="${ui.screen}"><header><div class="page-heading ${ui.screen!=='day'?'simple':''} ${['day','calendar'].includes(ui.screen)?'with-actions':''}"><h1 class="screen-title">${esc(titles[ui.screen]||'Daily')}</h1>${ui.screen!=='reports'?`<div class="header-actions">${ui.screen==='day'?button('calendar',icon('calendar',18)+'<span>Календарь</span>','class="calendar-link" aria-label="Открыть календарь"'):''}${button('search',icon('search',20),'class="search-open" aria-label="Поиск по задачам" title="Поиск по задачам"')}</div>`:''}<div class="sub">${esc(sub)}</div>${button('sync-now',syncLabel(),`id="sync" class="sync-chip ${ui.sync==='error'?'error':''}" aria-label="${attrs(syncLabel().replace(/<[^>]*>/g,'').trim())}"`)}</div>${ui.screen==='day'?weekHTML():''}</header><main id="page">${['shopping','wishes','settings','calendar','queue','search','carried'].includes(ui.screen)?button('back',icon('left',20)+(ui.screen==='wishes'&&ui.showWishDone?'К списку':'Назад'),'class="back"'):''}<div id="connection-status">${connectionStatus()}</div>${selectionHTML()}${(content[ui.screen]||dayHTML)()}</main><nav aria-label="Разделы Daily">${[['day','sun','Сегодня'],['projects','flag','Проекты'],['add','plus','Добавить'],['more','grid','Ещё'],['reports','chart','Итоги']].map(([page,i,label])=>button(page,icon(i,page==='add'?25:20)+(page==='add'?'':label),`class="${page==='add'?'nav-add':active===page?'active':''}" aria-label="${page==='add'?attrs(addLabel()):label}" title="${page==='add'?attrs(addLabel()):label}" ${active===page?'aria-current="page"':''}`)).join('')}</nav></div><div id="storage-error-root">${storageErrorHTML()}</div><div id="dialog-root"></div><div id="toast-root" aria-live="polite"></div>`;
  }
  // Keep native block/float wrapping; only decorate actual overflow. Read all
  // sizes before changing classes so a long day needs one layout, not one per row.
  let taskPreviewFrame=0;
  function queueTaskPreviewOverflow(){if(taskPreviewFrame)return;taskPreviewFrame=requestAnimationFrame(()=>{taskPreviewFrame=0;const previews=[...root.querySelectorAll('.task-preview')],overflow=previews.map(el=>el.scrollHeight>el.clientHeight+1);previews.forEach((el,i)=>el.classList.toggle('is-truncated',overflow[i]));});}
  function render(force=false){for(const id of ui.selected){const task=get(id);if(!task||task.done)ui.selected.delete(id);}captureOpenDrafts();if((ui.animating||pan?.active||$('.picker-overlay'))&&!force){ui.renderPending=true;return;}ui.renderPending=false;resetPan();applyAccent();const entities=store.entities(),byKind=new Map();for(const e of entities){if(!byKind.has(e.kind))byKind.set(e.kind,[]);byKind.get(e.kind).push(e);}for(const [kind,rows] of byKind)rows.sort(kind==='project'?compareProjects:(a,b)=>(a.order??a.createdAt??0)-(b.order??b.createdAt??0));renderData={entities,byKind,counts:taskCounts(entities)};try{root.innerHTML=shellHTML();queueTaskPreviewOverflow();drawToast();drawStorageError();for(const form of root.querySelectorAll('form'))restoreFormDraft(form);decorateDraftNotices();if(ui.sheet)drawSheet();else restoreSheetFocus();}finally{renderData=null;}}
- function visit(screen,properties={},history=true){captureOpenDrafts();if(ui.screen===screen&&Object.keys(properties).every(k=>ui[k]===properties[k])){restoreSheetFocus();return;}const origin=ui.sheet?.readerOrigin;if(ui.sheet)closeSheet(false);if(history)ui.history.push({screen:ui.screen,projectId:ui.projectId,goalId:ui.goalId,day:ui.day,week:ui.week,month:ui.month,followToday:ui.followToday,searchQuery:ui.searchQuery,searchScope:ui.searchScope,showWishDone:ui.showWishDone,infoEditing:ui.infoEditing,position:origin?.scroll||{top:scrollY,left:scrollX},focus:origin?.focus||{action:actionTrigger?.dataset.action,id:actionTrigger?.dataset.id}});ui.selected.clear();Object.assign(ui,properties,{screen,actionId:''});render();window.scrollTo({top:0,behavior:'instant'});}
+ function visit(screen,properties={},history=true){captureOpenDrafts();if(ui.screen===screen&&Object.keys(properties).every(k=>ui[k]===properties[k])){restoreSheetFocus();return;}const origin=ui.sheet?.readerOrigin;if(ui.sheet)closeSheet(false);if(history)ui.history.push({screen:ui.screen,projectId:ui.projectId,goalId:ui.goalId,day:ui.day,week:ui.week,month:ui.month,followToday:ui.followToday,searchQuery:ui.searchQuery,searchScope:ui.searchScope,showWishDone:ui.showWishDone,infoEditing:ui.infoEditing,position:origin?.scroll||{top:scrollY,left:scrollX},focus:origin?.focus||{action:actionTrigger?.dataset.action,id:actionTrigger?.dataset.id,dayTools:!!actionTrigger?.closest('.day-tools')}});ui.selected.clear();Object.assign(ui,properties,{screen,actionId:''});render();window.scrollTo({top:0,behavior:'instant'});}
  function goBack(){if(ui.sheet){closeTaskPanel();return;}if(!ui.history.length){visit('projects',{},false);return;}slideTo('back',-1,ui.history.at(-1),()=>ui.history.pop());}
- function sheet(title,body,{save='',action='',draft=null,kind='',id=''}={}){captureOpenDrafts();viewportChanged();const origin=actionTrigger||document.activeElement;const returnFocus=ui.sheet?.returnFocus||{screen:ui.screen,action:origin?.dataset.action,id:origin?.dataset.id,field:origin?.dataset.field,value:origin?.dataset.value};ui.sheet={title,body,save,action,draft,kind,id,returnFocus};drawSheet();}
- function restoreSheetFocus(){if(!pendingSheetFocus)return;requestAnimationFrame(()=>{if(ui.sheet||!pendingSheetFocus)return;const origin=pendingSheetFocus;pendingSheetFocus=null;const target=origin.screen===ui.screen&&Array.from(root.querySelectorAll('[data-action]')).find(el=>el.dataset.action===origin.action&&['id','field','value'].every(key=>!origin[key]||el.dataset[key]===origin[key])&&!el.disabled&&el.getClientRects().length);(target||root.querySelector('nav [aria-current="page"]')||root.querySelector('[data-action="add"]'))?.focus({preventScroll:true});});}
+ function sheet(title,body,{save='',action='',draft=null,kind='',id=''}={}){captureOpenDrafts();viewportChanged();const origin=actionTrigger||document.activeElement;const returnFocus=ui.sheet?.returnFocus||{screen:ui.screen,action:origin?.dataset.action,id:origin?.dataset.id,field:origin?.dataset.field,value:origin?.dataset.value,taskTitle:origin?.classList.contains('task-title')};ui.sheet={title,body,save,action,draft,kind,id,returnFocus};drawSheet();}
+ function restoreSheetFocus(){if(!pendingSheetFocus)return;requestAnimationFrame(()=>{if(ui.sheet||!pendingSheetFocus)return;const origin=pendingSheetFocus;pendingSheetFocus=null;const target=origin.screen===ui.screen&&Array.from(root.querySelectorAll('[data-action]')).find(el=>el.dataset.action===origin.action&&(!origin.taskTitle||el.classList.contains('task-title'))&&['id','field','value'].every(key=>!origin[key]||el.dataset[key]===origin[key])&&!el.disabled&&el.getClientRects().length);(target||root.querySelector('nav [aria-current="page"]')||root.querySelector('[data-action="add"]'))?.focus({preventScroll:true});});}
  function drawSheet(){const s=ui.sheet;if(!s)return;document.body.classList.add('sheet-open');document.documentElement.classList.add('sheet-open');if($('.device'))$('.device').inert=true;$('#dialog-root').innerHTML=`<div class="sheet-backdrop" data-action="sheet-cancel"></div><section class="sheet ${['task-reader','wish-reader'].includes(s.kind)?'task-reader':''} ${s.body===entryBody?'entry-sheet':''} ${s.body===entryBody&&s.id&&s.kind==='goal'?'compact-block-editor':''}" role="dialog" aria-modal="true" aria-label="${attrs(s.title)}"><div class="sheet-head ${s.body===entryBody?'entry-head':''}">${button('sheet-cancel',['task-reader','wish-reader'].includes(s.kind)?'Закрыть':'Отмена')}<h2>${esc(s.title)}</h2><span></span></div><div class="sheet-body">${typeof s.body==='function'?s.body(s):s.body}</div></section>`;for(const form of root.querySelectorAll('.sheet form'))restoreFormDraft(form);if($('#block-steps'))refreshSteps();decorateDraftNotices();requestAnimationFrame(()=>{const focus=$('.sheet textarea')||$('.sheet input:not([type=checkbox]):not([type=hidden])')||$('.sheet-head button');focus?.focus({preventScroll:true});});}
  function closeSheet(redraw=true){captureOpenDrafts();if(ui.sheet)pendingSheetFocus=ui.sheet.returnFocus;ui.sheet=null;document.body.classList.remove('sheet-open');document.documentElement.classList.remove('sheet-open');if($('.device'))$('.device').inert=false;const el=$('#dialog-root');if(el)el.innerHTML='';if(redraw)render();}
  function readForm(){const form=$('.sheet form');if(!form)return{};const out=Object.fromEntries(new FormData(form));form.querySelectorAll('input[type=checkbox]').forEach(e=>out[e.name]=e.checked);return out;}
@@ -395,7 +434,7 @@ async function start(){
  function makeSlide(type,direction,changes){const selector=targetSelector(type),surface=$(selector),incoming=preview(changes,selector);let indicator;
  if(type==='day'){const week=$('.week'),buttons=[...week.querySelectorAll('[data-day]')],from=week.querySelector('.selected'),to=buttons.find(b=>b.dataset.day===changes.day)||buttons[(new Date(changes.day+'T12:00:00').getDay()+6)%7];if(from&&to){const r=from.getBoundingClientRect(),t=to.getBoundingClientRect(),w=week.getBoundingClientRect(),el=document.createElement('span');el.className='week-marker';el.setAttribute('aria-hidden','true');Object.assign(el.style,{left:r.left-w.left+'px',top:r.top-w.top+'px',width:r.width+'px',height:r.height+'px'});week.classList.add('selection-moving');week.append(el);indicator={el,week,delta:t.left-r.left,from,to};}}
  return surface&&incoming?new PageSlide(surface,incoming,{direction,back:type==='back',indicator}):null;}
- async function slideTo(type,direction,changes,after,existing){if(ui.animating||!changes)return;ui.animating=true;let motion=existing;try{if(!motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches)motion=makeSlide(type,direction,changes);if(motion)await motion.finish(true);if(type==='day'||type==='back')ui.selected.clear();Object.assign(ui,changes);after?.();render(true);if(type==='back')requestAnimationFrame(()=>{window.scrollTo({...changes.position||{top:0,left:0},behavior:'instant'});const target=[...root.querySelectorAll('[data-action]')].find(e=>e.dataset.action===changes.focus?.action&&e.dataset.id===changes.focus?.id);target?.focus({preventScroll:true});});}finally{motion?.dispose();ui.animating=false;}}
+ async function slideTo(type,direction,changes,after,existing){if(ui.animating||!changes)return;ui.animating=true;let motion=existing;try{if(!motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches)motion=makeSlide(type,direction,changes);if(motion)await motion.finish(true);if(type==='day'||type==='back')ui.selected.clear();Object.assign(ui,changes);after?.();render(true);if(type==='back')requestAnimationFrame(()=>{window.scrollTo({...changes.position||{top:0,left:0},behavior:'instant'});const target=changes.focus?.dayTools?$('.day-tools summary'):[...root.querySelectorAll('[data-action]')].find(e=>e.dataset.action===changes.focus?.action&&e.dataset.id===changes.focus?.id);target?.focus({preventScroll:true});});}finally{motion?.dispose();ui.animating=false;}}
  function moveDay(date){if(ui.screen==='day'&&date===ui.day){if(ui.week!==weekStart(date)){ui.week=weekStart(date);render();}return;}closeSheet(false);ui.selected.clear();Object.assign(ui,{day:date,followToday:date===dayKey(),week:weekStart(date),screen:'day',actionId:''});render();}
  function moveWeek(n){slideTo('week',n,destination('week',n));}
  function moveMonth(n){slideTo('month',n,destination('month',n));}
@@ -445,7 +484,7 @@ async function start(){
  root.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')moveSheetDrag(e,e);});
  root.addEventListener('pointerup',e=>{if(e.pointerType==='mouse')void endSheetDrag();});
  root.addEventListener('pointerdown',e=>{
-  if(pan||!e.isPrimary||ui.sheet||ui.animating||e.target.closest('input,textarea,select,nav,.toast,.motion-viewport,.picker-overlay'))return;
+  if(pan||!e.isPrimary||ui.sheet||ui.animating||e.target.closest('input,textarea,select,nav,.day-tools,.toast,.motion-viewport,.picker-overlay'))return;
   const edge=e.clientX-root.getBoundingClientRect().left<=24&&ui.history.length>0,row=e.target.closest('[data-row]'),week=e.target.closest('.week'),month=e.target.closest('.calendar'),type=edge?'back':row?'task':week?'week':month?'month':ui.screen==='day'?'day':null;if(!type)return;
   pan={isTouch:e.pointerType==='touch',pointerId:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastAt:e.timeStamp,velocity:0,type,id:row?.dataset.row,surface:row||week||month||$('#page'),active:false,motion:null};
   if(!ui.selected.size&&ui.screen!=='search'&&!row?.closest('[data-day-group=timed]')&&type==='task'&&['task','goal'].includes(get(row.dataset.row)?.kind)&&!get(row.dataset.row)?.done&&!get(row.dataset.row)?.closed){const p=pan;p.hold=setTimeout(()=>beginReorder(p),450);}
@@ -488,8 +527,16 @@ async function start(){
     case'cloud-copy':try{await navigator.clipboard.writeText(pairCode);notify('Код скопирован');}catch{notify('Выдели код и скопируй вручную');}break;
     case'cloud-disconnect':if(cloud?.provider==='supabase'){await authClient().auth.signOut({scope:'local'}).catch(()=>{});localStorage.removeItem(AUTH_STORAGE_KEY);}prefs.syncProvider='';savePrefs();localStorage.removeItem(connectionKey(account));cloud=null;cloudConfig=null;localMode=true;render();notify('Синхронизация отключена. Записи остались на устройстве.');break;
     case'back':goBack();break;
-    case'day':if(b.dataset.day)moveDay(b.dataset.day);else{moveDay(dayKey());window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}break;
-    case'return-today':moveDay(dayKey());break;
+    case'day':
+     if(b.dataset.day){
+      moveDay(b.dataset.day);
+      if(e.detail===0)$('header .week .selected')?.focus({preventScroll:true});
+     }else{moveDay(dayKey());window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}
+     break;
+    case'return-today':
+     moveDay(dayKey());
+     if(e.detail===0)$('header .week .selected')?.focus();
+     break;
     case'week-prev':moveWeek(-1);break;case'week-next':moveWeek(1);break;
     case'month-prev':moveMonth(-1);break;case'month-next':moveMonth(1);break;
     case'calendar':visit('calendar',{month:ui.day.slice(0,7)});break;
@@ -579,7 +626,17 @@ async function start(){
   if(el.hasAttribute('data-search-scope')){ui.searchScope=el.value;ui.searchLimit=50;refreshSearch();return;}
   if(el.hasAttribute('data-cloud-file')){try{const file=el.files?.[0];if(!file)return;if(file.size>10000)throw Error('Неверный файл подключения');await checkCloud(JSON.parse(await file.text()));}catch(error){const box=$('#cloud-error');if(box)box.textContent=error.message;else notify(error.message);}return;}
   if(el.dataset.select){toggleSelection(el.dataset.select);return;}
-  if(el.dataset.check){await toggleTask(el.dataset.check);return;}
+  if(el.dataset.check){
+   const restoreFocus=ui.screen==='day'&&document.activeElement===el&&el.matches(':focus-visible');
+   const checkboxes=restoreFocus?[...root.querySelectorAll('.day-groups [data-check],.day-done [data-check]')]:[];
+   const index=checkboxes.indexOf(el);
+   const nextId=(checkboxes[index+1]||checkboxes[index-1])?.dataset.check;
+   if(await toggleTask(el.dataset.check)&&restoreFocus){
+    const next=nextId&&root.querySelector(`[data-check="${CSS.escape(nextId)}"]`);
+    (next||root.querySelector('.day-complete,.day-plan-head h2'))?.focus();
+   }
+   return;
+  }
   if(el.dataset.shopCheck){const t=get(el.dataset.shopCheck);await perform([{id:t.id,kind:'shopping',patch:{done:el.checked,completedAt:el.checked?Date.now():0}}],el.checked?'Куплено':'Возвращено в список');return;}
   if(el.closest('#entry-form')){
    const form=el.closest('form');if(el.name==='date'){form.elements.time.disabled=!el.value;if(!el.value)form.elements.time.value='';}
@@ -611,9 +668,28 @@ async function start(){
  document.addEventListener('visibilitychange',()=>{if(document.hidden)captureOpenDrafts();});
  window.addEventListener('beforeunload',e=>{captureOpenDrafts();if(ui.draftStorageError){e.preventDefault();e.returnValue='';}});
  root.addEventListener('error',e=>{if(e.target.tagName==='IMG'){const image=e.target,preview=image.closest('.wishlist-image');if(preview){preview.innerHTML=icon('image',32);return;}const box=image.closest('.wish-image'),item=image.closest('.wish');if(box)box.hidden=true;else image.remove();if(item){item.classList.remove('has-image');item.classList.add('text-only');}}},true);
+ // Keep keyboard focus clear of the fixed bottom navigation on phones.
+ root.addEventListener('focusin',e=>{
+  const dock=$('[data-screen=day] nav'),target=e.target;
+  if(!dock||!target.closest('[data-screen=day] main')||!target.matches(':focus-visible'))return;
+  requestAnimationFrame(()=>{
+   if(document.activeElement!==target)return;
+   const nav=dock.getBoundingClientRect(),rect=target.getBoundingClientRect();
+   if(nav.right>rect.left&&nav.left<rect.right&&rect.bottom>nav.top-10)
+    window.scrollBy({top:rect.bottom-nav.top+10,behavior:'instant'});
+  });
+ });
+ document.addEventListener('pointerdown',e=>{
+  const tools=$('.day-tools[open]');
+  if(tools&&!tools.contains(e.target))tools.open=false;
+ });
  document.addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!ui.sheet){e.preventDefault();openSearch();return;}
-  if(e.key==='Escape'){if(ui.sheet)closeTaskPanel();else if(ui.selected.size){ui.selected.clear();render();}else if(ui.actionId){ui.actionId='';render();}else if(ui.history.length)goBack();return;}
+  if(e.key==='Escape'){
+   const tools=$('.day-tools[open]');
+   if(ui.sheet)closeTaskPanel();
+   else if(tools){tools.open=false;tools.querySelector('summary').focus();}
+   else if(ui.selected.size){ui.selected.clear();render();}else if(ui.actionId){ui.actionId='';render();}else if(ui.history.length)goBack();return;}
   if(ui.sheet&&e.target.name==='pendingStep'&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();confirmStep();return;}
   if(ui.sheet&&e.key==='Tab'){const focusables=Array.from($('.sheet').querySelectorAll('button:not([disabled]),input:not([disabled]),textarea,select,a[href],[tabindex="0"]')).filter(el=>el.offsetParent!==null);if(!focusables.length)return;const first=focusables[0],last=focusables.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}
   if(isTyping()||ui.sheet)return;

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {chromium} from '../../../services/browser-loader/node_modules/playwright/index.mjs';
 const browser=await chromium.launch({channel:'chrome'});
-const context=await browser.newContext({viewport:{width:440,height:956},isMobile:true,hasTouch:true,timezoneId:'Europe/Moscow'});
+const context=await browser.newContext({viewport:{width:440,height:956},isMobile:true,hasTouch:true,timezoneId:'Europe/Moscow',reducedMotion:'reduce'});
 const page=await context.newPage(),errors=[];
 page.on('pageerror',e=>errors.push(e.message));
 try{
@@ -25,7 +25,7 @@ try{
  await page.locator('#day-focus-form [type=submit]').click();
  await page.waitForFunction(()=>document.querySelector('.day-focus strong')?.textContent==='Daily');
  assert.deepEqual(await page.locator('[data-day-group]').evaluateAll(es=>es.map(e=>e.dataset.dayGroup)),['timed','project_b','project_a']);
- assert.equal(await page.getByRole('heading',{name:'По времени',exact:true}).count(),0);
+ assert.equal(await page.getByRole('heading',{name:'По времени',exact:true}).count(),1);
  await page.locator('[data-row=task_b] .task-title').click();
  assert.match(await page.locator('.task-created').first().textContent(),/Добавлено.*2024/);
  assert.equal(await page.locator('.task-reader-actions>.primary').textContent(),'Редактировать');
@@ -48,7 +48,9 @@ try{
  await page.locator('.sheet').waitFor({state:'detached'});
  assert.equal(await page.locator('[data-row=task_a]').count(),0);
  const tomorrow=await page.evaluate(async()=>{const {dayKey,addDays}=await import('/model.js');return addDays(dayKey(),1);});
- await page.locator('.week [data-day="'+tomorrow+'"]').click();
+ const nextDay=page.locator('.week [data-day="'+tomorrow+'"]');
+ if(!await nextDay.count())await page.locator('.week [data-action=week-next]').click();
+ await nextDay.click();
  assert.equal(await page.locator('[data-row=task_a]').count(),1);
  assert.equal(await page.locator('[data-row=task_b]').count(),1);
  // One card works from the grid through its reader and editor.
