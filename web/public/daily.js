@@ -20,8 +20,8 @@ async function start(){
  let cloudConfig=loadConnection(account),cloud=prefs.syncProvider==='supabase'?new SupabaseCloud(prefs.cloudUserId):cloudConfig?new CloudSync(cloudConfig):null;
  if(cloud)localMode=false;let pendingCloud=null,pairCode='',authPendingEmail='';
  const ui={screen:'day',followToday:true,offlineReady:false,day:dayKey(),week:weekStart(dayKey()),month:dayKey().slice(0,7),projectId:'',goalId:'',period:'week',reportDay:dayKey(),shoppingCategory:prefs.shoppingCategory||'home',showWishDone:false,searchQuery:'',searchScope:'all',searchLimit:50,infoEditing:false,sheet:null,undo:store.undo,actionId:'',selected:new Set(),sync:navigator.onLine?'connecting':'offline',syncError:'',toast:null,history:[],lastSwipe:0,animating:false};
- // Disclosure state belongs to the day view and starts expanded each launch.
- const collapsedDayBlocks=new Set();
+ // Remember opened blocks in the day view until the app reloads.
+ const expandedDayBlocks=new Set();
  const dayBlockKey=id=>ui.day+'/'+id;
  let actionTrigger=null,pendingSheetFocus=null;
  let syncing=false,syncTimer,retryTimer,retry=3000,toastTimer,shakeEnabled=false,lastShake=0,shakePeaks=0,lastPeak=0,lastAccel=null;
@@ -250,7 +250,7 @@ async function start(){
   return (expanded?'Свернуть':'Развернуть')+' задачи блока «'+title+'»';
  }
  function plannedBlock({entity:g,children,timedCount},hideProject){
-  const expanded=!collapsedDayBlocks.has(dayBlockKey(g.id));
+  const expanded=expandedDayBlocks.has(dayBlockKey(g.id));
   const stepsId='day-block-steps-'+g.id;
   const toggle=children.length?button('day-block-toggle',icon('chevron',18),
    `class="day-block-toggle" data-id="${attrs(g.id)}" aria-expanded="${expanded}" aria-controls="${attrs(stepsId)}" aria-label="${attrs(blockToggleLabel(g.title,expanded))}"`):'';
@@ -266,9 +266,9 @@ async function start(){
   const block=trigger.closest('.planned-block'),steps=block?.querySelector('.planned-block-steps'),goal=get(id);
   if(ui.screen!=='day'||!steps||goal?.kind!=='goal')return;
   const expand=steps.hidden,key=dayBlockKey(id);
-  if(expand)collapsedDayBlocks.delete(key);
+  if(expand)expandedDayBlocks.add(key);
   else{
-   collapsedDayBlocks.add(key);
+   expandedDayBlocks.delete(key);
    if(steps.contains(document.activeElement))trigger.focus({preventScroll:true});
   }
   steps.hidden=!expand;
