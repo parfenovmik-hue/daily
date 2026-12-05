@@ -172,10 +172,6 @@
 
 #daily #entry-form>.secondary{margin:0}
 #daily .transfer-label{margin:14px 0 8px;font-size:13px;color:var(--quiet)}
-#daily .transfer-days{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
-#daily .transfer-days button{min-width:0;border:1px solid var(--line);border-radius:11px;text-align:left;background:var(--panel)}
-#daily .transfer-days small{color:var(--quiet);margin-top:2px}
-#daily .transfer-days .transfer-queue{grid-column:1/-1;background:var(--soft);margin-top:3px}
 #daily .transfer-calendar{margin-top:16px}
 #daily .picker-panel{width:100%;max-width:440px;max-height:calc(var(--visual-height,100dvh) - 20px);overflow:auto;background:var(--color-surface);padding:20px 20px calc(20px + env(safe-area-inset-bottom));border-radius:26px 26px 0 0;box-shadow:0 -8px 30px var(--color-shadow-drag);animation:sheet-up .18s ease-out;overscroll-behavior:contain;bottom:var(--keyboard-inset,0px);position:relative;padding-top:14px;padding-inline:16px}
 #daily .picker-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
@@ -200,14 +196,21 @@
 #daily .week button{position:relative;z-index:1}
 #daily .week-marker{position:absolute;background:var(--petrol);border-radius:12px;pointer-events:none;z-index:0}
 #daily .week.selection-moving .selected{background:transparent}
-#daily .transfer-days{gap:6px;margin-top:8px}
-#daily .transfer-days button{display:flex;align-items:center;justify-content:space-between;gap:5px;min-height:var(--control-height);padding:8px;font-size:12px;white-space:nowrap}
-#daily .transfer-days small{display:inline;font-size:11px;margin:0}
-#daily .transfer-days .transfer-queue{min-height:40px}
+#daily .transfer-days{margin-top:8px}
+#daily .date-strip{display:grid;grid-template-columns:36px minmax(0,1fr) 36px;align-items:center;gap:3px;flex:none}
+#daily .date-strip>button{display:grid;place-items:center;min-height:44px;padding:0;border-radius:var(--radius-control);color:var(--quiet)}
+#daily .date-strip-track{display:flex;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:thin;padding-block:2px 4px}
+#daily .date-strip-tile{flex:0 0 max(62px,calc((100% - 24px) / 4.25));min-width:0;height:61px;display:grid;grid-template-rows:13px 18px 13px;align-content:center;gap:1px;padding:4px 5px;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--color-surface);scroll-snap-align:start}
+#daily .date-strip-tile:focus-visible{outline-offset:-3px}
+#daily .date-strip-tile>strong{font-size:15px;line-height:18px;font-weight:600;font-variant-numeric:tabular-nums}
+#daily .date-strip-tile>small,#daily .date-strip-weekday{display:block;color:var(--quiet);font-size:11px;line-height:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#daily .date-strip-weekday{text-transform:capitalize}
+#daily .date-strip-tile[aria-current="date"]{border-color:var(--petrol)}
+#daily .date-strip-tile[aria-pressed="true"]{background:var(--soft);border-color:var(--petrol);color:var(--petrol)}
+#daily .date-strip-range{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #daily .composer-picker{display:flex;flex-direction:column;overflow:hidden}
 #daily .composer-picker .picker-head{flex:none}
 #daily .composer-picker .picker-content{min-height:0;overflow:hidden;flex:1}
-@media(max-width:360px){#daily .transfer-days{grid-template-columns:1fr}}
 
 #daily .composer-picker .time-content{display:flex;flex-direction:column;gap:8px;overflow:hidden}
 #daily .time-content>.time-display{height:48px;min-height:48px;margin:0;padding:0;flex:none;color:var(--petrol)}
@@ -351,7 +354,7 @@ html.sheet-open{overflow:hidden}
 
 /* Step 1: compact viewport preserves actions; date/time panels never scroll. */
 #daily .quick-date-short{display:none}
-#daily[data-compact-viewport=true] .entry-dates{display:none}
+#daily[data-compact-viewport=true] :is(.entry-dates,.entry-week){display:none}
 #daily[data-compact-viewport=true] .entry-sheet{padding-top:12px}
 #daily[data-compact-viewport=true] .entry-sheet:before{margin-bottom:8px}
 #daily[data-compact-viewport=true] .entry-sheet .sheet-body{padding-bottom:max(12px,env(safe-area-inset-bottom))}

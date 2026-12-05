@@ -12,6 +12,8 @@ try{
   const s=await new DailyStore(account).load(),day=dayKey();
   s.patch('project_a','project',{title:'MOST',color:'petrol',order:1,createdAt:1});
   s.patch('project_b','project',{title:'Daily',color:'blue',order:2,createdAt:2});
+  const tomorrow=addDays(day,1);
+  s.patch('day_'+tomorrow,'day',{title:'Daily',date:tomorrow,projectId:'project_b'});
   s.patch('task_time','task',{title:'Созвон',projectId:'project_a',date:day,time:'10:00',createdAt:1720000000000});
   s.patch('task_a','task',{title:'Написать текст',projectId:'project_a',date:day,createdAt:1720000000000});
   s.patch('task_b','task',{title:'Проверить обновление',projectId:'project_b',date:day,important:true,flag:'diamond',createdAt:1720000000000});
@@ -44,10 +46,14 @@ try{
  await page.locator('[data-select=task_b]').check();
  assert.match(await page.locator('.selection-toolbar').textContent(),/Выбрано · 2/);
  await page.locator('[data-action=selection-move]').click();
- await page.locator('.transfer-days [data-action=move-task]').nth(1).click();
+ const tomorrow=await page.evaluate(async()=>{const {dayKey,addDays}=await import('/model.js');return addDays(dayKey(),1);});
+ const quickDates=page.locator('.transfer-days [data-action=move-task]');
+ assert.equal(await quickDates.count(),7);
+ const tomorrowTile=page.locator('.transfer-days [data-day="'+tomorrow+'"]');
+ assert.equal(await tomorrowTile.locator('small').textContent(),'Daily');
+ await tomorrowTile.click();
  await page.locator('.sheet').waitFor({state:'detached'});
  assert.equal(await page.locator('[data-row=task_a]').count(),0);
- const tomorrow=await page.evaluate(async()=>{const {dayKey,addDays}=await import('/model.js');return addDays(dayKey(),1);});
  const nextDay=page.locator('.week [data-day="'+tomorrow+'"]');
  if(!await nextDay.count())await page.locator('.week [data-action=week-next]').click();
  await nextDay.click();

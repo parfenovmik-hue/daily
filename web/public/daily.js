@@ -160,8 +160,8 @@ async function start(){
   if(!ui.selected.size)return '';
   return `<div class="selection-toolbar" role="region" aria-label="Выбранные задачи"><span>Выбрано · ${ui.selected.size}</span>${button('selection-move',icon('calendar',18)+'Перенести')}${button('selection-all','Все на экране')}${button('selection-cancel',icon('close',20),'aria-label="Отменить выбор"')}</div>`;
  }
- function dayFocus(){return get('day_'+ui.day);}
- function dayFocusTitle(){const focus=dayFocus();return focus?(get(focus.projectId)?.title||focus.title):'';}
+ function dayFocus(date=ui.day){return get('day_'+date);}
+ function dayFocusTitle(date=ui.day){const focus=dayFocus(date);return focus?(get(focus.projectId)?.title||focus.title):'';}
  function openDayFocus(){
   const focus=dayFocus();
   sheet('Проект дня',`<form id="day-focus-form" autocomplete="off"><p class="quiet focus-help">Выбери проект или напиши своё название для этого дня.</p><div class="focus-projects">${list('project').map(p=>button('focus-project',projectMark(p)+esc(p.title),`data-id="${p.id}" aria-pressed="${focus?.projectId===p.id}"`)).join('')}</div><input type="hidden" name="projectId" value="${attrs(focus?.projectId||'')}"><label class="field">Название<input name="title" maxlength="120" placeholder="Например, день для себя" value="${attrs(dayFocusTitle())}"></label><div id="focus-error" class="sheet-error" role="alert"></div><button type="submit" class="primary">Сохранить</button>${focus?button('focus-clear','Убрать проект дня','class="secondary section"'):''}</form>`,{kind:'day-focus'});
@@ -316,15 +316,55 @@ async function start(){
  function goBack(){if(ui.sheet){closeTaskPanel();return;}if(!ui.history.length){visit('projects',{},false);return;}slideTo('back',-1,ui.history.at(-1),()=>ui.history.pop());}
  function sheet(title,body,{save='',action='',draft=null,kind='',id=''}={}){captureOpenDrafts();viewportChanged();const origin=actionTrigger||document.activeElement;const returnFocus=ui.sheet?.returnFocus||{screen:ui.screen,action:origin?.dataset.action,id:origin?.dataset.id,field:origin?.dataset.field,value:origin?.dataset.value,taskTitle:origin?.classList.contains('task-title')};ui.sheet={title,body,save,action,draft,kind,id,returnFocus};drawSheet();}
  function restoreSheetFocus(){if(!pendingSheetFocus)return;requestAnimationFrame(()=>{if(ui.sheet||!pendingSheetFocus)return;const origin=pendingSheetFocus;pendingSheetFocus=null;const target=origin.screen===ui.screen&&Array.from(root.querySelectorAll('[data-action]')).find(el=>el.dataset.action===origin.action&&(!origin.taskTitle||el.classList.contains('task-title'))&&['id','field','value'].every(key=>!origin[key]||el.dataset[key]===origin[key])&&!el.disabled&&el.getClientRects().length);(target||root.querySelector('nav [aria-current="page"]')||root.querySelector('[data-action="add"]'))?.focus({preventScroll:true});});}
- function drawSheet(){const s=ui.sheet;if(!s)return;document.body.classList.add('sheet-open');document.documentElement.classList.add('sheet-open');if($('.device'))$('.device').inert=true;$('#dialog-root').innerHTML=`<div class="sheet-backdrop" data-action="sheet-cancel"></div><section class="sheet ${['task-reader','wish-reader'].includes(s.kind)?'task-reader':''} ${s.body===entryBody?'entry-sheet':''} ${s.body===entryBody&&s.id&&s.kind==='goal'?'compact-block-editor':''}" role="dialog" aria-modal="true" aria-label="${attrs(s.title)}"><div class="sheet-head ${s.body===entryBody?'entry-head':''}">${button('sheet-cancel',['task-reader','wish-reader'].includes(s.kind)?'Закрыть':'Отмена')}<h2>${esc(s.title)}</h2><span></span></div><div class="sheet-body">${typeof s.body==='function'?s.body(s):s.body}</div></section>`;for(const form of root.querySelectorAll('.sheet form'))restoreFormDraft(form);if($('#block-steps'))refreshSteps();decorateDraftNotices();requestAnimationFrame(()=>{const focus=$('.sheet textarea')||$('.sheet input:not([type=checkbox]):not([type=hidden])')||$('.sheet-head button');focus?.focus({preventScroll:true});});}
+ function drawSheet(){const s=ui.sheet;if(!s)return;document.body.classList.add('sheet-open');document.documentElement.classList.add('sheet-open');if($('.device'))$('.device').inert=true;$('#dialog-root').innerHTML=`<div class="sheet-backdrop" data-action="sheet-cancel"></div><section class="sheet ${['task-reader','wish-reader'].includes(s.kind)?'task-reader':''} ${s.body===entryBody?'entry-sheet':''} ${s.body===entryBody&&s.id&&s.kind==='goal'?'compact-block-editor':''}" role="dialog" aria-modal="true" aria-label="${attrs(s.title)}"><div class="sheet-head ${s.body===entryBody?'entry-head':''}">${button('sheet-cancel',['task-reader','wish-reader'].includes(s.kind)?'Закрыть':'Отмена')}<h2>${esc(s.title)}</h2><span></span></div><div class="sheet-body">${typeof s.body==='function'?s.body(s):s.body}</div></section>`;for(const form of root.querySelectorAll('.sheet form'))restoreFormDraft(form);if(s.kind==='transfer'){
+  const task=get(s.id);
+  mountDateCalendar($('#transfer-calendar'),{value:(task&&dateOf(task))||ui.day,counts:dateCounts(),onSelect:date=>moveTask('',date)});
+ }if($('#block-steps'))refreshSteps();decorateDraftNotices();requestAnimationFrame(()=>{const focus=$('.sheet textarea')||$('.sheet input:not([type=checkbox]):not([type=hidden])')||$('.sheet-head button');focus?.focus({preventScroll:true});});}
  function closeSheet(redraw=true){captureOpenDrafts();if(ui.sheet)pendingSheetFocus=ui.sheet.returnFocus;ui.sheet=null;document.body.classList.remove('sheet-open');document.documentElement.classList.remove('sheet-open');if($('.device'))$('.device').inert=false;const el=$('#dialog-root');if(el)el.innerHTML='';if(redraw)render();}
  function readForm(){const form=$('.sheet form');if(!form)return{};const out=Object.fromEntries(new FormData(form));form.querySelectorAll('input[type=checkbox]').forEach(e=>out[e.name]=e.checked);return out;}
  function options(kind,value='',filter=()=>true){return list(kind).filter(filter).map(e=>`<option value="${e.id}" ${e.id===value?'selected':''}>${esc(e.title)}</option>`).join('');}
+ function dateStripTiles(start,editing,selected){
+  const today=dayKey();
+  return Array.from({length:7},(_,offset)=>{
+   const date=addDays(start,offset),project=dayFocusTitle(date);
+   const weekday=new Date(date+'T12:00:00').toLocaleDateString('ru-RU',{weekday:'short'});
+   const label=dateLong(date)+(project?', проект дня — '+project:'');
+   return button(editing?'entry-date':'move-task',
+    `<span class="date-strip-weekday">${esc(weekday)}</span><strong>${compactDate(date)}</strong><small>${esc(project)}</small>`,
+    `class="date-strip-tile" aria-label="${attrs(label)}" ${project?`title="${attrs(project)}"`:''} ${date===today?'aria-current="date"':''}
+     ${editing?`data-value="${date}" aria-pressed="${selected===date}"`:`data-day="${date}"`}`);
+  }).join('');
+ }
+ function dateStripRange(start){return `С ${dateFull(start)} по ${dateFull(addDays(start,6))}`;}
+ function dateStrip(s,editing=false){
+  const start=s.dateStripStart??=dayKey();
+  return `<div class="date-strip ${editing?'entry-week':'transfer-days'}" role="group" aria-label="Быстрый выбор даты">
+   ${button('date-strip-page',icon('left',16),'data-offset="-1" aria-label="Более ранние даты"')}
+   <div class="date-strip-track">${dateStripTiles(start,editing,s.draft?.date)}</div>
+   ${button('date-strip-page',icon('right',16),'data-offset="1" aria-label="Более поздние даты"')}
+   <span class="date-strip-range" role="status">${esc(dateStripRange(start))}</span>
+  </div>`;
+ }
+ function pageDateStrip(control){
+  const s=ui.sheet,editing=s.kind==='task',strip=control.closest('.date-strip');
+  const track=strip.querySelector('.date-strip-track'),direction=Number(control.dataset.offset);
+  const boundary=direction>0?track.scrollWidth-track.clientWidth:0;
+  if(Math.abs(track.scrollLeft-boundary)>2){
+   const tileStep=track.children[1].offsetLeft-track.firstElementChild.offsetLeft;
+   const pageSize=Math.max(1,Math.floor(track.clientWidth/tileStep));
+   track.scrollLeft+=direction*pageSize*tileStep;
+   return;
+  }
+  const start=s.dateStripStart=addDays(s.dateStripStart,direction*7);
+  track.innerHTML=dateStripTiles(start,editing,editing?readForm().date:'');
+  track.scrollLeft=direction>0?0:track.scrollWidth;
+  strip.querySelector('.date-strip-range').textContent=dateStripRange(start);
+ }
  function entryBody(s){
  const d=s.draft,type=d.type,hidden=(name,value)=>`<input type="hidden" name="${name}" value="${attrs(value||'')}">`,picker=(name,label)=>button('entry-picker',`<span>${esc(label)}</span>${icon(name==='date'?'calendar':name==='time'?'clock':'chevron',16)}`,`class="entry-picker" data-field="${name}"`)+hidden(name,d[name]);
  const stamp=date=>new Date(date+'T12:00:00').toLocaleDateString('ru-RU',{weekday:'short',day:'numeric',month:'short'});
  return `<form autocomplete="off" id="entry-form" class="${type==='goal'?'block-entry':''}"><textarea name="title" rows="2" enterkeyhint="enter" aria-label="${type==='goal'?'Название блока':'Текст задачи'}" placeholder="${type==='goal'?'Название блока задач':'Что нужно сделать?'}" required>${esc(d.title||'')}</textarea>${!s.id?`<div class="entry-types">${['task','goal'].map(v=>button('entry-type',v==='task'?'Задача':'Блок задач',`data-value="${v}" class="${type===v?'active':''}" aria-pressed="${type===v}"`)).join('')}</div>`:''}
- ${type==='task'?`<div class="entry-flags">${button('entry-date','Без даты, в очередь',`data-value="" class="queue-toggle ${(d.date||'')===''?'active':''}" aria-pressed="${!d.date}"`)}${button('entry-important',icon('flagmark',15)+'<span>Важно</span>',`class="importance-toggle" aria-pressed="${!!d.important}"`)}<input type="checkbox" name="important" ${d.important?'checked':''} hidden>${hidden('flag',taskFlag(d))}</div><div class="entry-dates">${[['Сегодня',0],['Завтра',1],['Послезавтра',2],['Через 7 дней',7]].map(([label,n])=>{const date=addDays(dayKey(),n);return button('entry-date',`${n===2?'<span class="quick-date-full">Послезавтра</span><span class="quick-date-short">Через 2 дня</span>':label}<small>${esc(stamp(date))}</small>`,`data-value="${date}" class="${d.date===date?'active':''}" aria-pressed="${d.date===date}"`);}).join('')}</div><div class="entry-grid">${picker('date',d.date?dateFull(d.date):(d.type==='goal'?'Без даты, в очередь':'Дата'))}${picker('time',d.time||'Время')}</div><div class="entry-grid">${picker('projectId',get(d.projectId)?.title||'Проект')}${picker('goalId',get(d.goalId)?.title||'Блок')}</div>`:`<div class="entry-grid">${picker('date',d.date?dateFull(d.date):'Без даты, в очередь')}${picker('projectId',get(d.projectId)?.title||'Проект')}</div>${!s.id?`<div class="block-composer"><div class="heading"><h3>${button('steps-review',`Все шаги · ${(d.steps||[]).length}`,'class="steps-review"')}</h3><div class="step-pages">${button('steps-page',icon('left',16),'data-value="-1" aria-label="Предыдущие задачи"')}${button('steps-page',icon('right',16),'data-value="1" aria-label="Следующие задачи"')}</div></div><div id="block-steps">${stepPreview(s)}</div><div class="step-field"><textarea name="pendingStep" rows="1" enterkeyhint="done" placeholder="Задача ${(d.steps||[]).length+1}" aria-label="Следующая задача блока">${esc(d.pendingStep||'')}</textarea>${button('step-confirm',icon('check',20),'class="step-confirm" aria-label="Добавить задачу в блок"')}${button('step-cancel',icon('close',18),'aria-label="Отменить изменение шага" hidden')}</div></div>`:''}`}
+ ${type==='task'?`<div class="entry-flags">${button('entry-date','Без даты, в очередь',`data-value="" class="queue-toggle ${(d.date||'')===''?'active':''}" aria-pressed="${!d.date}"`)}${button('entry-important',icon('flagmark',15)+'<span>Важно</span>',`class="importance-toggle" aria-pressed="${!!d.important}"`)}<input type="checkbox" name="important" ${d.important?'checked':''} hidden>${hidden('flag',taskFlag(d))}</div>${s.id?dateStrip(s,true):`<div class="entry-dates">${[['Сегодня',0],['Завтра',1],['Послезавтра',2],['Через 7 дней',7]].map(([label,n])=>{const date=addDays(dayKey(),n);return button('entry-date',`${n===2?'<span class="quick-date-full">Послезавтра</span><span class="quick-date-short">Через 2 дня</span>':label}<small>${esc(stamp(date))}</small>`,`data-value="${date}" class="${d.date===date?'active':''}" aria-pressed="${d.date===date}"`);}).join('')}</div>`}<div class="entry-grid">${picker('date',d.date?dateFull(d.date):(d.type==='goal'?'Без даты, в очередь':'Дата'))}${picker('time',d.time||'Время')}</div><div class="entry-grid">${picker('projectId',get(d.projectId)?.title||'Проект')}${picker('goalId',get(d.goalId)?.title||'Блок')}</div>`:`<div class="entry-grid">${picker('date',d.date?dateFull(d.date):'Без даты, в очередь')}${picker('projectId',get(d.projectId)?.title||'Проект')}</div>${!s.id?`<div class="block-composer"><div class="heading"><h3>${button('steps-review',`Все шаги · ${(d.steps||[]).length}`,'class="steps-review"')}</h3><div class="step-pages">${button('steps-page',icon('left',16),'data-value="-1" aria-label="Предыдущие задачи"')}${button('steps-page',icon('right',16),'data-value="1" aria-label="Следующие задачи"')}</div></div><div id="block-steps">${stepPreview(s)}</div><div class="step-field"><textarea name="pendingStep" rows="1" enterkeyhint="done" placeholder="Задача ${(d.steps||[]).length+1}" aria-label="Следующая задача блока">${esc(d.pendingStep||'')}</textarea>${button('step-confirm',icon('check',20),'class="step-confirm" aria-label="Добавить задачу в блок"')}${button('step-cancel',icon('close',18),'aria-label="Отменить изменение шага" hidden')}</div></div>`:''}`}
  <div id="form-error" class="sheet-error" role="alert"></div><div class="entry-footer"><button type="submit" class="primary">${s.id?'Сохранить':type==='goal'?'Добавить блок':'Добавить задачу'}</button>${s.id&&type==='task'?`<div class="task-secondary-actions"><span class="task-created">${createdLabel(get(s.id))}</span>${taskIconActions(get(s.id))}</div>`:s.id?button('delete','Удалить блок',`data-id="${s.id}" class="danger"`):''}</div></form>`;
  }
  function stepCapacity(){return Math.max(1,Math.min(4,Math.floor((Math.min(490,(window.visualViewport?.height||innerHeight)-32)-350)/32)));}
@@ -360,12 +400,12 @@ async function start(){
  function openTransfer(id){
   const ids=Array.isArray(id)?id:[id],tasks=ids.map(get).filter(t=>t?.kind==='task'&&!t.done);
   if(!tasks.length)return;
-  const stamp=d=>new Date(d+'T12:00:00').toLocaleDateString('ru-RU',{weekday:'short',day:'numeric',month:'short'});
-  sheet('Перенести',`<p class="transfer-title transfer-preview">${tasks.length===1?esc(tasks[0].title):'Выбрано задач: '+tasks.length}</p><div class="transfer-days">${[['Сегодня',0],['Завтра',1],['Послезавтра',2],['Через 7 дней',7]].map(([label,n])=>{
-   const date=addDays(dayKey(),n);return button('move-task',`<span>${label}</span><small>${esc(stamp(date))}</small>`,`data-day="${date}"`);
-  }).join('')}</div><div id="transfer-calendar" class="transfer-calendar"></div>${tasks.some(t=>dateOf(t))?button('move-task','<span>Убрать дату</span><small>Отправить в очередь</small>','class="transfer-queue" data-day=""'):''}${tasks.some(t=>t.time)?'<p class="field-help">При выборе даты время сохранится.</p>':''}${tasks.some(t=>get(t.goalId)?.date)?'<p class="field-help">При отправке в очередь задача выйдет из запланированного блока.</p>':''}`,{id:tasks[0].id,kind:'transfer'});
+  sheet('Перенести',s=>`<p class="transfer-title transfer-preview">${tasks.length===1?esc(tasks[0].title):'Выбрано задач: '+tasks.length}</p>
+   ${dateStrip(s)}<div id="transfer-calendar" class="transfer-calendar"></div>
+   ${tasks.some(t=>dateOf(t))?button('move-task','<span>Убрать дату</span><small>Отправить в очередь</small>','class="transfer-queue" data-day=""'):''}
+   ${tasks.some(t=>t.time)?'<p class="field-help">При выборе даты время сохранится.</p>':''}
+   ${tasks.some(t=>get(t.goalId)?.date)?'<p class="field-help">При отправке в очередь задача выйдет из запланированного блока.</p>':''}`,{id:tasks[0].id,kind:'transfer'});
   ui.sheet.transferIds=tasks.map(t=>t.id);
-  mountDateCalendar($('#transfer-calendar'),{value:dateOf(tasks[0])||ui.day,counts:dateCounts(),onSelect:date=>moveTask('',date)});
  }
  async function moveTask(id,date){
   const ids=ui.sheet?.transferIds||[id],tasks=ids.map(get).filter(t=>t?.kind==='task'&&!t.done),target=ui.sheet?.returnReader;
@@ -622,6 +662,7 @@ async function start(){
     case'step-cancel':delete ui.sheet.draft.editingStep;ui.sheet.draft.pendingStep='';$('#entry-form').elements.pendingStep.value='';refreshSteps();break;
     case'steps-review':{const steps=ui.sheet.draft.steps||[];if(!steps.length){notify('Добавь первый шаг полем ниже');break;}openPicker(root,{kind:'steps',value:'',items:steps.map((text,i)=>({value:String(i),label:(i+1)+'. '+text})),onSelect:value=>editStep(Number(value))});break;}
     case'entry-type':switchEntry(b.dataset.value);break;
+    case'date-strip-page':pageDateStrip(b);break;
     case'entry-date':{const f=$('#entry-form');f.elements.date.value=b.dataset.value;if(!b.dataset.value)f.elements.time.value='';updateEntry();break;}
     case'transfer-date':{const f=$('#transfer-form');openPicker(root,{kind:'date',value:f.elements.date.value,onSelect:value=>{if(!value){moveTask(ui.sheet.id,'');return;}f.elements.date.value=value;b.querySelector('span').textContent=dateShort(value);}});break;}
     case'entry-picker':entryPicker(b.dataset.field);break;
